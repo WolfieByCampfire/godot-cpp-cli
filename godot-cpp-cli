@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+import subprocess
+import argparse
+from pathlib import Path
+import re
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="CLI-Утилита для работы с godot-cpp от WolfieByCamfire! Добро пожаловать в разработку игр на C++ в Godot Engine без боли и рутины! ^_^",
+        prog="godot-cpp-cli",
+    )
+    
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    init_parser = subparsers.add_parser("init", help="Создать С++ шаблон для Godot проекта")
+    init_parser.add_argument("project_name", metavar="project-name", type=str, help="Имя проекта")
+    init_parser.add_argument("godot_version", metavar="godot-version", type=str, help="Твоя версия Godot (например 4.5 или 4.6)")
+
+    build_parser = subparsers.add_parser("build", help="Пересобрать проект")
+
+    new_parser = subparsers.add_parser("new", help="Создать новый C++ скрипт")
+    new_parser.add_argument('class_name', metavar='class-name', type=str, help="Имя класса")
+    new_parser.add_argument("--extend", help="Наследование класса", type=str, nargs='?', default='Node')
+    args = parser.parse_args()
+
+    if args.command == "new":
+        base_header = to_snake_case(args.extend)
+        print(f"Класс '{args.class_name}', будет унаследован от класса {args.extend}")
+
+        with open(f"src/{args.class_name}.h", 'w') as file:
+            file.write(f"""
+#pragma once
+#include <godot_cpp/classes/{base_header}.hpp>
+
+namespace godot {{
+    class {args.class_name} : public {args.extend} {{
+        GDCLASS({args.class_name}, {args.extend})
+
+    protected:
+        static void _bind_methods();
+
+    public:
+        {args.class_name}();
+        ~{args.class_name}();
+
+        void _ready() override;
+        void _process(double delta) override;
+    }};
+}}
+            """)
+
+        with open(f"src/{args.class_name}.cpp", 'w') as file:
+            file.write(f"""
+#include "{args.class_name}.h"
+#include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+
+namespace godot {'{'}
+
+    void {args.class_name}::_bind_methods() {{
+        // Здесь регистрируются методы, свойства и сигналы
+    }}
+
+    {args.class_name}::{args.class_name}() {{
+        UtilityFunctions::print("GDExtension created via automation, yopta! :3");
+    }}
+
+    {args.class_name}::~{args.class_name}() {{
+    }}
+
+    void {args.class_name}::_ready() {{
+    }}
+
+    void {args.class_name}::_process(double delta) {{
+    }}
+
+{'}'}
+            """)
+        add_include_to_main(args.class_name)
+        register_class_in_main(args.class_name)
+
+
+    elif args.command == "init":
+        print("Создаём новый проект!")
+        subprocess.run(f"git clone https://github.com/godotengine/godot-cpp -b {args.godot_version}", check=True, shell=True)
+        Path("src").mkdir(exist_ok=True)
+
+        with open("CMakeLists.txt", 'w') as file:
+            file.write(f"""
+cmake_minimum_required(VERSION 3.15)
+project({args.project_name})
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+set(GODOTCPP_API_VERSION {args.godot_version})
+
+# Подключаем godot-cpp
+add_subdirectory(godot-cpp)
+
+# Твои исходники исходник :3
+file(GLOB SOURCES "src/*.cpp")
+add_library({args.project_name} SHARED ${{SOURCES}})
+
+# Линкуем с godot-cpp
+target_link_libraries({args.project_name} PUBLIC godot-cpp)
+
+# Включаем C++17
+target_compile_features({args.project_name} PUBLIC cxx_std_17)
+            """)
+
+        with open("./src/main.cpp", 'w') as file:
+            file.write("""
+#include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+using namespace godot;
+    
+extern "C" {
+GDExtensionBool GDE_EXPORT main_init(
+    GDExtensionInterfaceGetProcAddress p_get_proc_address,
+    GDExtensionClassLibraryPtr p_library,
+    GDExtensionInitialization *r_initialization
+) {
+    GDExtensionBinding::InitObject init_obj(p_get_proc_address, p_library, r_initialization);
+
+    init_obj.register_initializer([](ModuleInitializationLevel p_level) {
+        if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) { // РЕГИСТРИРОВАТЬ КЛАССЫ ЗДЕСЬ:
+
+        }
+    });
+
+        return init_obj.init();
+    }
+}
+            """)
+
+        with open(f"{args.project_name}.gdextension", 'w') as file:
+            file.write(f"""
+[configuration]
+entry_symbol = "main_init"
+compatibility_minimum = "{args.godot_version}"
+reloadable = true
+
+[libraries]
+linux.x86_64 = "build/lib{args.project_name}.so"
+windows.x86_64 = "build/{args.project_name}.dll"
+macos = "build/lib{args.project_name}.dylib"
+            """)
+        
+        Path("build").mkdir(exist_ok=True)
+        subprocess.run("cmake -S . -B ./build", check=True, shell=True)
+        subprocess.run("cmake --build ./build", check=True, shell=True)
+
+
+    elif args.command == "build":
+        print("Пересобираю проект, пожалуйста, подожди немного! :3")
+        subprocess.run("cmake -S . -B ./build", check=True, shell=True)
+        subprocess.run("cmake --build ./build", check=True, shell=True)
+
+def to_snake_case(name: str) -> str:
+    s1 = re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', name)
+    s2 = re.sub(r'([a-z])([A-Z])', r'\1_\2', s1)
+    return s2.lower()
+
+def register_class_in_main(class_name: str):
+    marker = "if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {"
+    lines = Path('src/main.cpp').read_text().splitlines()
+    
+    for i, line in enumerate(lines):
+        if marker in line:
+            lines.insert(i + 1, f"\t\t\tClassDB::register_class<{class_name}>();")
+            break
+    else:
+        print(f"Дружище... Где блок '{marker}'?.. :/")
+        return
+    
+    Path('src/main.cpp').write_text("\n".join(lines) + "\n")
+
+def add_include_to_main(class_name: str):
+    content = Path("src/main.cpp").read_text()
+    include_line = f'#include "{class_name}.h"\n'
+    if include_line in content:
+        return
+    
+    Path("src/main.cpp").write_text(include_line + content)
+
+if __name__ == "__main__":
+    main()
+    
