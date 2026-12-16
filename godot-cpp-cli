@@ -111,6 +111,7 @@ target_compile_features({args.project_name} PUBLIC cxx_std_17)
             file.write("""
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
+#include <godot_cpp/godot.hpp>
 using namespace godot;
     
 extern "C" {
