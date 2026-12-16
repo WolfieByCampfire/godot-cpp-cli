@@ -82,7 +82,7 @@ namespace godot {'{'}
 
     elif args.command == "init":
         print("Создаём новый проект!")
-        subprocess.run(f"git clone https://github.com/godotengine/godot-cpp -b {args.godot_version}", check=True, shell=True)
+        subprocess.run(f"git clone https://github.com/godotengine/godot-cpp", check=True, shell=True)
         Path("src").mkdir(exist_ok=True)
 
         with open("CMakeLists.txt", 'w') as file:
@@ -96,7 +96,7 @@ set(GODOTCPP_API_VERSION {args.godot_version})
 # Подключаем godot-cpp
 add_subdirectory(godot-cpp)
 
-# Твои исходники исходник :3
+# Твои исходники :3
 file(GLOB SOURCES "src/*.cpp")
 add_library({args.project_name} SHARED ${{SOURCES}})
 
