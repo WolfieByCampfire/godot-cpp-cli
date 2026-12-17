@@ -89,9 +89,10 @@ namespace godot {'{'}
             file.write(f"""
 cmake_minimum_required(VERSION 3.15)
 project({args.project_name})
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-
 set(GODOTCPP_API_VERSION {args.godot_version})
+
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(GODOTCPP_USE_HOT_RELOAD ON)
 
 # Подключаем godot-cpp
 add_subdirectory(godot-cpp)
@@ -121,15 +122,20 @@ GDExtensionBool GDE_EXPORT main_init(
     GDExtensionInitialization *r_initialization
 ) {
     GDExtensionBinding::InitObject init_obj(p_get_proc_address, p_library, r_initialization);
-
+    
     init_obj.register_initializer([](ModuleInitializationLevel p_level) {
         if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) { // РЕГИСТРИРОВАТЬ КЛАССЫ ЗДЕСЬ:
 
         }
     });
-
+        
+        init_obj.register_terminator([](ModuleInitializationLevel p_level) {
+        if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) return;
+    });
+        init_obj.set_minimum_library_initialization_level(MODULE_INITIALIZATION_LEVEL_SCENE);
         return init_obj.init();
     }
+    
 }
             """)
 
@@ -139,11 +145,15 @@ GDExtensionBool GDE_EXPORT main_init(
 entry_symbol = "main_init"
 compatibility_minimum = "{args.godot_version}"
 reloadable = true
+minimum_initialization_level = "SCENE"
 
 [libraries]
-linux.x86_64 = "build/lib{args.project_name}.so"
-windows.x86_64 = "build/{args.project_name}.dll"
-macos = "build/lib{args.project_name}.dylib"
+linux.debug.x86_64 = "build/lib{args.project_name}.so"
+linux.release.x86_64 = "build/lib{args.project_name}.so"
+windows.debug.x86_64 = "build/{args.project_name}.dll"
+windows.release.x86_64 = "build/{args.project_name}.dll"
+macos.debug = "build/lib{args.project_name}.dylib"
+macos.release = "build/lib{args.project_name}.dylib"
             """)
         
         Path("build").mkdir(exist_ok=True)
