@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import subprocess
 import argparse
 from pathlib import Path
@@ -25,12 +24,13 @@ def main():
 
     if args.command == "new":
         base_header = to_snake_case(args.extend)
+        include_path = f"#include <godot_cpp/classes/{base_header}.hpp>" if (Path("build/godot-cpp/gen/include/godot_cpp/classes") / f"{base_header}.hpp").exists() else f'#include "{args.extend}.h"'
         print(f"Класс '{args.class_name}', будет унаследован от класса {args.extend}")
 
         with open(f"src/{args.class_name}.h", 'w') as file:
             file.write(f"""
 #pragma once
-#include <godot_cpp/classes/{base_header}.hpp>
+{include_path}
 
 namespace godot {{
     class {args.class_name} : public {args.extend} {{
@@ -77,7 +77,7 @@ namespace godot {'{'}
 {'}'}
             """)
         add_include_to_main(args.class_name)
-        register_class_in_main(args.class_name)
+        register_class_in_main(args.class_name, args.extend)
 
 
     elif args.command == "init":
@@ -183,16 +183,19 @@ def to_snake_case(name: str) -> str:
     s2 = re.sub(r'([a-z])([A-Z])', r'\1_\2', s1)
     return s2.lower()
 
-def register_class_in_main(class_name: str):
+def register_class_in_main(class_name: str, extend_class_name: str):
     marker = "if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {"
     lines = Path('src/main.cpp').read_text().splitlines()
+    
+    if not (Path("build/godot-cpp/gen/include/godot_cpp/classes") / f"{to_snake_case(extend_class_name)}.hpp").exists():
+        marker = f"ClassDB::register_class<{extend_class_name}>();"
     
     for i, line in enumerate(lines):
         if marker in line:
             lines.insert(i + 1, f"\t\t\tClassDB::register_class<{class_name}>();")
             break
     else:
-        print(f"Дружище... Где блок '{marker}'?.. :/")
+        print(f"Дружище... Где '{marker}'?.. :/")
         return
     
     Path('src/main.cpp').write_text("\n".join(lines) + "\n")
@@ -214,6 +217,6 @@ def build_and_check_errors():
     except(subprocess.CalledProcessError):
         print("Дружище! Процесс сборки прерван! :(")
         print("Либо у тебя нет cmake, либо ошибка в твоём коде C++, либо на этапе сборки чё-то не так пошло.")
+
 if __name__ == "__main__":
     main()
-    
