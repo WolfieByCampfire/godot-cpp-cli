@@ -82,7 +82,21 @@ namespace godot {'{'}
 
     elif args.command == "init":
         print("Создаём новый проект!")
-        subprocess.run(f"git clone https://github.com/godotengine/godot-cpp", check=True, shell=True)
+        
+        try:
+            subprocess.run("git clone https://github.com/godotengine/godot-cpp", check=True, shell=True)
+        except(KeyboardInterrupt):
+            print("Отменил клонирование? Ладненько :)")
+            return
+        except(subprocess.CalledProcessError):
+            print("У тебя нет git?.. Установи его пожалуйста и попробуй снова! :3")
+            print("Если git у тебя есть, проверь интернет или наличие godot-cpp в папке твоего проекта.")
+            print("Ты можешь продолжить создание проекта, если у тебя уже склонирован godot-cpp, не волнуйся! :3")
+            user_answer = input("Продолжить генерацию проекта? (y/n): ")
+            if (user_answer.lower() != 'y'): 
+                print("Хорошо, пока не будем генерировать проект! :)")
+                return
+        
         Path("src").mkdir(exist_ok=True)
 
         with open("CMakeLists.txt", 'w') as file:
@@ -157,14 +171,12 @@ macos.release = "build/lib{args.project_name}.dylib"
             """)
         
         Path("build").mkdir(exist_ok=True)
-        subprocess.run("cmake -S . -B ./build", check=True, shell=True)
-        subprocess.run("cmake --build ./build", check=True, shell=True)
+        build_and_check_errors()
 
 
     elif args.command == "build":
         print("Пересобираю проект, пожалуйста, подожди немного! :3")
-        subprocess.run("cmake -S . -B ./build", check=True, shell=True)
-        subprocess.run("cmake --build ./build", check=True, shell=True)
+        build_and_check_errors()
 
 def to_snake_case(name: str) -> str:
     s1 = re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', name)
@@ -193,6 +205,15 @@ def add_include_to_main(class_name: str):
     
     Path("src/main.cpp").write_text(include_line + content)
 
+def build_and_check_errors():
+    try:
+        subprocess.run("cmake -S . -B ./build", check=True, shell=True)
+        subprocess.run("cmake --build ./build", check=True, shell=True)
+    except KeyboardInterrupt:
+        print("Ты прервал сборку сам... Ну ладненько. До встречи! ^_^")
+    except(subprocess.CalledProcessError):
+        print("Дружище! Процесс сборки прерван! :(")
+        print("Либо у тебя нет cmake, либо ошибка в твоём коде C++, либо на этапе сборки чё-то не так пошло.")
 if __name__ == "__main__":
     main()
     

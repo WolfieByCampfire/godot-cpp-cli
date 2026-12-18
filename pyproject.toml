@@ -4,7 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "godot-cpp-cli"
-version = "0.1.0"
+version = "0.1.5"
+authors = [
+    {name="WolfieByCampfire", email="egorluhtin866@gmail.com"}
+]
+readme="README.md"
 description = "CLI для создания проектов Godot C++ с godot-cpp"
 requires-python = ">=3.8"
 
