@@ -29,19 +29,21 @@ godot-cpp-cli --help
 ### Команда init. Генерация шаблона проекта.
 Вот пример:
 ~~~bash
-godot-cpp-cli init MyProjectCPP 4.8
+godot-cpp-cli init MyProjectCPP 4.8 --gdscript-friendly="yes"
 ~~~
 MyProjectCPP - название вашего проекта.
 4.8 - ваша версия Godot (у меня например как раз 4.8)
+--gdscript-friendly - генерировать GDScript скрипты вместе с C++. (по дефолту - "no")
 
 Эта команда склонирует репозиторий godot-cpp, создаст все необходимые файлы и папки
 
 ~~~
 CMakeLists.txt
-main.cpp (в папке src, где будут храниться все скрипты)
+main.cpp (в папке src, где будут храниться все C++ скрипты)
 MyProjectCPP.gdextension
 /src
 /build
+/gdscript (папка для .gd скриптов. Сгенерируется если --gdscript-friendly="yes").
 ~~~
 потом сгенерирует проект через cmake.
 

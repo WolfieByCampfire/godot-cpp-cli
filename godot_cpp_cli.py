@@ -14,6 +14,7 @@ def main():
     init_parser = subparsers.add_parser("init", help="Создать С++ шаблон для Godot проекта")
     init_parser.add_argument("project_name", metavar="project-name", type=str, help="Имя проекта")
     init_parser.add_argument("godot_version", metavar="godot-version", type=str, help="Твоя версия Godot (например 4.5 или 4.6)")
+    init_parser.add_argument("--gdscript-friendly", type=str, nargs='?', choices=["yes", "no"], default="no", help="Использовать гибридный подход при разработке (С++ <-> GDScript)?")
 
     build_parser = subparsers.add_parser("build", help="Пересобрать проект")
 
@@ -78,6 +79,18 @@ namespace godot {'{'}
             """)
         add_include_to_main(args.class_name)
         register_class_in_main(args.class_name, args.extend)
+    
+        if Path("gdscript").exists():
+            with open(f"gdscript/{to_snake_case(args.class_name)}.gd", 'w') as file:
+                file.write(f"""
+extends {args.class_name}
+
+func _ready() -> void:
+    pass
+
+func _process(delta: float) -> void:
+    pass     
+            """)
 
 
     elif args.command == "init":
@@ -98,6 +111,8 @@ namespace godot {'{'}
                 return
         
         Path("src").mkdir(exist_ok=True)
+        if args.gdscript_friendly.lower() == "yes":
+            Path("gdscript").mkdir(exist_ok=True)
 
         with open("CMakeLists.txt", 'w') as file:
             file.write(f"""
