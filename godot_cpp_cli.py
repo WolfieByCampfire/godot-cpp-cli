@@ -2,6 +2,7 @@ import subprocess
 import argparse
 from pathlib import Path
 import re
+import sys
 
 def main():
     parser = argparse.ArgumentParser(
@@ -108,7 +109,7 @@ func _process(delta: float) -> void:
             user_answer = input("Продолжить генерацию проекта? (y/n): ")
             if (user_answer.lower() != 'y'): 
                 print("Хорошо, пока не будем генерировать проект! :)")
-                return
+                sys.exit(1)
         
         Path("src").mkdir(exist_ok=True)
         if args.gdscript_friendly.lower() == "yes":

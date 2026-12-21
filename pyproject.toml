@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "godot-cpp-cli"
-version = "0.2.2"
+version = "0.3.1"
 authors = [
     {name="WolfieByCampfire", email="egorluhtin866@gmail.com"}
 ]
@@ -14,3 +14,6 @@ requires-python = ">=3.8"
 
 [project.scripts]
 godot-cpp-cli = "godot_cpp_cli:main"
+
+[project.urls]
+GitHub = "https://github.com/WolfieByCampfire"
