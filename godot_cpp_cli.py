@@ -15,13 +15,15 @@ def main():
     init_parser = subparsers.add_parser("init", help="Создать С++ шаблон для Godot проекта")
     init_parser.add_argument("project_name", metavar="project-name", type=str, help="Имя проекта")
     init_parser.add_argument("godot_version", metavar="godot-version", type=str, help="Твоя версия Godot (например 4.5 или 4.6)")
-    init_parser.add_argument("--gdscript-friendly", type=str, nargs='?', choices=["yes", "no"], default="no", help="Использовать гибридный подход при разработке (С++ <-> GDScript)?")
+    init_parser.add_argument("--gdscript-friendly", action="store_true", help="Использовать гибридный подход при разработке (С++ <-> GDScript)?")
 
     build_parser = subparsers.add_parser("build", help="Пересобрать проект")
+    build_parser.add_argument("--release", action="store_true", help="Сгенерировать Release сборку?")
 
     new_parser = subparsers.add_parser("new", help="Создать новый C++ скрипт")
     new_parser.add_argument('class_name', metavar='class-name', type=str, help="Имя класса")
     new_parser.add_argument("--extend", help="Наследование класса", type=str, nargs='?', default='Node')
+    new_parser.add_argument("--tool", action="store_true", help="Зарегистрировать класс как Tool (выполняется в редакторе)?")
     args = parser.parse_args()
 
     if args.command == "new":
@@ -79,7 +81,7 @@ namespace godot {'{'}
 {'}'}
             """)
         add_include_to_main(args.class_name)
-        register_class_in_main(args.class_name, args.extend)
+        register_class_in_main(args.class_name, args.extend, args.tool)
     
         if Path("gdscript").exists():
             with open(f"gdscript/{to_snake_case(args.class_name)}.gd", 'w') as file:
@@ -112,7 +114,7 @@ func _process(delta: float) -> void:
                 sys.exit(1)
         
         Path("src").mkdir(exist_ok=True)
-        if args.gdscript_friendly.lower() == "yes":
+        if args.gdscript_friendly:
             Path("gdscript").mkdir(exist_ok=True)
 
         with open("CMakeLists.txt", 'w') as file:
@@ -179,36 +181,38 @@ minimum_initialization_level = "SCENE"
 
 [libraries]
 linux.debug.x86_64 = "build/lib{args.project_name}.so"
-linux.release.x86_64 = "build/lib{args.project_name}.so"
+linux.release.x86_64 = "build_release/lib{args.project_name}.so"
 windows.debug.x86_64 = "build/{args.project_name}.dll"
-windows.release.x86_64 = "build/{args.project_name}.dll"
+windows.release.x86_64 = "build_release/{args.project_name}.dll"
 macos.debug = "build/lib{args.project_name}.dylib"
-macos.release = "build/lib{args.project_name}.dylib"
+macos.release = "build_release/lib{args.project_name}.dylib"
             """)
         
         Path("build").mkdir(exist_ok=True)
+        Path("build_release").mkdir(exist_ok=True);
         build_and_check_errors()
 
 
     elif args.command == "build":
         print("Пересобираю проект, пожалуйста, подожди немного! :3")
-        build_and_check_errors()
+        build_and_check_errors(args.release)
 
 def to_snake_case(name: str) -> str:
     s1 = re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', name)
     s2 = re.sub(r'([a-z])([A-Z])', r'\1_\2', s1)
     return s2.lower()
 
-def register_class_in_main(class_name: str, extend_class_name: str):
+def register_class_in_main(class_name: str, extend_class_name: str, tool: bool):
     marker = "if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {"
     lines = Path('src/main.cpp').read_text().splitlines()
     
     if not (Path("build/godot-cpp/gen/include/godot_cpp/classes") / f"{to_snake_case(extend_class_name)}.hpp").exists():
-        marker = f"ClassDB::register_class<{extend_class_name}>();"
+        marker = f"_class<{extend_class_name}>"
     
     for i, line in enumerate(lines):
         if marker in line:
-            lines.insert(i + 1, f"\t\t\tClassDB::register_class<{class_name}>();")
+            if tool: lines.insert(i + 1, f"\t\t\tClassDB::register_class<{class_name}>();")
+            else: lines.insert(i + 1, f"\t\t\tClassDB::register_runtime_class<{class_name}>();")
             break
     else:
         print(f"Дружище... Где '{marker}'?.. :/")
@@ -224,10 +228,14 @@ def add_include_to_main(class_name: str):
     
     Path("src/main.cpp").write_text(include_line + content)
 
-def build_and_check_errors():
+def build_and_check_errors(release: bool = False):
     try:
-        subprocess.run("cmake -S . -B ./build", check=True, shell=True)
-        subprocess.run("cmake --build ./build", check=True, shell=True)
+        if not release:
+            subprocess.run("cmake -S . -B ./build -DCMAKE_BUILD_TYPE=Debug -DGODOTCPP_TARGET=template_debug", check=True, shell=True)
+            subprocess.run("cmake --build ./build", check=True, shell=True)
+        else:
+            subprocess.run("cmake -S . -B ./build_release -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=template_release", check=True, shell=True)
+            subprocess.run("cmake --build build_release", check=True, shell=True)
     except KeyboardInterrupt:
         print("Ты прервал сборку сам... Ну ладненько. До встречи! ^_^")
     except(subprocess.CalledProcessError):
