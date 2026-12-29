@@ -20,6 +20,9 @@ def main():
     build_parser = subparsers.add_parser("build", help="Пересобрать проект")
     build_parser.add_argument("--release", action="store_true", help="Сгенерировать Release сборку?")
 
+    doctor_parser = subparsers.add_parser("doctor", help="Проверить наличие зависимостей")
+    
+
     new_parser = subparsers.add_parser("new", help="Создать новый C++ скрипт")
     new_parser.add_argument('class_name', metavar='class-name', type=str, help="Имя класса")
     new_parser.add_argument("--extend", help="Наследование класса", type=str, nargs='?', default='Node')
@@ -197,6 +200,11 @@ macos.release = "build_release/lib{args.project_name}.dylib"
         print("Пересобираю проект, пожалуйста, подожди немного! :3")
         build_and_check_errors(args.release)
 
+    elif args.command == "doctor":
+        doctor_check("git")
+        doctor_check("cmake")
+        doctor_check("godot")
+
 def to_snake_case(name: str) -> str:
     s1 = re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', name)
     s2 = re.sub(r'([a-z])([A-Z])', r'\1_\2', s1)
@@ -240,7 +248,23 @@ def build_and_check_errors(release: bool = False):
         print("Ты прервал сборку сам... Ну ладненько. До встречи! ^_^")
     except(subprocess.CalledProcessError):
         print("Дружище! Процесс сборки прерван! :(")
-        print("Либо у тебя нет cmake, либо ошибка в твоём коде C++, либо на этапе сборки чё-то не так пошло.")
+        print("Либо у тебя нет cmake (проверь через godot-cpp-cli doctor), либо ошибка в твоём коде C++, либо на этапе сборки чё-то не так пошло.")
+        print("Прочитай лог пожалуйста, чтобы понять, что не так :3")
+
+def doctor_check(name: str):
+    try:
+        subprocess.run([f"{name}", "--version"], check=True, capture_output=True)
+        print(f'{name} установлен! ^_^')
+    except(FileNotFoundError):
+        if name == "godot":
+            print("godot у тебя не установлен. Ищу godot-mono...")
+            doctor_check("godot-mono")
+        elif name == "godot-mono": 
+            print("Ни godot, ни godot-mono у тебя не установены! Установи движок! :(")
+        else:
+            print(f"{name} не установлен! :(")
+            
+    
 
 if __name__ == "__main__":
     main()
