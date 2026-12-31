@@ -1,8 +1,9 @@
-import subprocess
 import argparse
-from pathlib import Path
 import re
+import subprocess
 import sys
+from pathlib import Path
+
 
 def main():
     parser = argparse.ArgumentParser(
@@ -19,7 +20,7 @@ def main():
 
     build_parser = subparsers.add_parser("build", help="Пересобрать проект")
     build_parser.add_argument("--release", action="store_true", help="Сгенерировать Release сборку?")
-
+    
     doctor_parser = subparsers.add_parser("doctor", help="Проверить наличие зависимостей")
     
 
@@ -122,7 +123,7 @@ func _process(delta: float) -> void:
 
         with open("CMakeLists.txt", 'w') as file:
             file.write(f"""
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.16)
 project({args.project_name})
 set(GODOTCPP_API_VERSION {args.godot_version})
 
@@ -141,6 +142,10 @@ target_link_libraries({args.project_name} PUBLIC godot-cpp)
 
 # Включаем C++17
 target_compile_features({args.project_name} PUBLIC cxx_std_17)
+
+# Если не хочешь вручную прописывать инклюды классов godot-cpp и можешь пожертвовать скоростью сборки - оставляй ^_^
+file(GLOB GODOTCPP_CLASSES "build/godot-cpp/gen/include/godot_cpp/classes/*")
+target_precompile_headers({args.project_name} PRIVATE ${{GODOTCPP_CLASSES}})
             """)
 
         with open("./src/main.cpp", 'w') as file:
